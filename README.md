@@ -39,7 +39,7 @@ Java4U into Applications. On Linux, unzip
 `java4u-<os>-<arch>.zip` and run `java4u-gui`. Java4U tells you when a new version is out and
 can update itself.
 
-To build it yourself, you need Go 1.25+ and a JDK 21+. From `java4u-go`:
+To build it yourself, you need Go 1.26+ and a JDK 21+. From `java4u-go`:
 
     go run ./tools/buildchunky
     go build ./cmd/java4u-gui

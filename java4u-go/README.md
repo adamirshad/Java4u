@@ -38,7 +38,7 @@ Set `JAVA4U_NO_UPDATE_CHECK=1` to turn off the automatic check.
 Every push also builds executables and a test installer in the `Java4U` workflow
 (Actions tab, **Artifacts**).
 
-On your own machine, install Go 1.25 or newer from https://go.dev/dl, plus a JDK 21 or newer to
+On your own machine, install Go 1.26 or newer from https://go.dev/dl, plus a JDK 21 or newer to
 build Chunky. Then run this from this folder:
 
     go run ./tools/buildchunky                             # builds Chunky, which Java4U embeds
