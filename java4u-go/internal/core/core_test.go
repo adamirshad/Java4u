@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha1"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"image"
@@ -18,6 +19,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"golang.org/x/image/bmp"
 )
 
 // ------------------------------------------------------------ rules / args
@@ -378,6 +381,34 @@ func TestImportWallpaper(t *testing.T) {
 	}
 	if _, err := ImportWallpaper(dirs, "x.png", strings.NewReader("not an image")); err == nil {
 		t.Fatal("garbage accepted")
+	}
+}
+
+// Banners can be WebP or BMP, which golang.org/x/image decodes.
+func TestImportWallpaperFormats(t *testing.T) {
+	dirs := NewDirs(t.TempDir())
+	var bmpData bytes.Buffer
+	if err := bmp.Encode(&bmpData, image.NewRGBA(image.Rect(0, 0, 8, 6))); err != nil {
+		t.Fatal(err)
+	}
+	// 8x6 images made with cwebp, one lossless (VP8L) and one lossy with alpha (VP8X).
+	lossless, _ := base64.StdEncoding.DecodeString("UklGRlIAAABXRUJQVlA4TEYAAAAvB0ABEFWwbSRJUf4ZHrn4zGDx59C/ilATAASTQAJJRiMBtgIiu0wAmcbpzAnAPsfLfH4VXPaQ+6gfe8GaDy4VDryQDPwD")
+	lossy, _ := base64.StdEncoding.DecodeString("UklGRoQAAABXRUJQVlA4WAoAAAAQAAAABwAABQAAQUxQSDEAAAAAADl8djsAAAAAfP//+YkNAAB4/////2oAAHj/////egAAef////95AAAbOjk5OhsAAFZQOCAsAAAAMAEAnQEqCAAGAAFAJiWkAANwAP78aBsP+e7KEDWDHhFaoN3oWhKOKc4AAAA=")
+	for name, data := range map[string][]byte{"a.bmp": bmpData.Bytes(), "b.webp": lossless, "c.webp": lossy} {
+		saved, err := ImportWallpaper(dirs, name, bytes.NewReader(data))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		p, _ := WallpaperPath(dirs, saved)
+		f, err := os.Open(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg, _, err := image.DecodeConfig(f)
+		f.Close()
+		if err != nil || cfg.Width != 8 || cfg.Height != 6 {
+			t.Fatalf("%s saved as %dx%d (%v)", name, cfg.Width, cfg.Height, err)
+		}
 	}
 }
 

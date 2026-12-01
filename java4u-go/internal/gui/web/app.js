@@ -344,16 +344,26 @@ function ramChoices(inst) {
 }
 
 // "horizon" when Launch opens Horizon (a Rust rewrite of Minecraft), otherwise "java".
-const game = () => (data?.settings.game === "horizon" && data.horizon?.supported ? "horizon" : "java");
+// Horizon can be played when it has a launcher for this computer and is either installed
+// already or still available from its official source.
+const horizonPlayable = () => {
+  const h = data?.horizon || {};
+  return !!h.supported && (!!h.installed || !h.gone);
+};
+const game = () => (data?.settings.game === "horizon" && horizonPlayable() ? "horizon" : "java");
 
 function renderGame() {
   const h = data.horizon || {};
-  const rust = h.supported
-    ? `Rust · Horizon${h.installed ? ` ${h.installed}` : ""}`
-    : "Rust · Horizon (not available on this computer)";
+  const rust = !h.supported ? "Rust · Horizon (not available on this computer)"
+    : h.installed ? `Rust · Horizon ${h.installed}`
+    : h.gone ? "Rust · Horizon (no longer available)"
+    : "Rust · Horizon";
   const sel = $("sel-game");
   fillSelect(sel, [["java", "Java Edition"], ["horizon", rust]], game());
-  sel.options[1].disabled = !h.supported;
+  sel.options[1].disabled = !horizonPlayable();
+  sel.closest(".qcard").title = h.supported && !h.installed && h.gone
+    ? "Horizon's official GitHub repository was removed, so Java4U can't install it. If you installed it earlier, it still opens."
+    : "Java Edition is run by Java4U. Horizon is a Rust rewrite of Minecraft by other developers, with its own launcher.";
   const isRust = game() === "horizon";
   $("q-game").textContent = isRust ? "Rust · Horizon" : "Java Edition";
   document.querySelectorAll(".qcard.java-only").forEach((c) => c.classList.toggle("off", isRust));

@@ -80,6 +80,11 @@ type Server struct {
 	task string
 	srv  serverProc
 	upd  updateState
+	// horizonAPI is where Horizon's releases are listed (copied from the package
+	// variable at start, so tests can point it elsewhere).
+	horizonAPI string
+	// horizonGone is set when Horizon's official source no longer exists.
+	horizonGone bool
 }
 
 // Start listens on addr (normally "127.0.0.1:0") and returns the server and the URL
@@ -104,11 +109,14 @@ func Start(dirs core.Dirs, addr string) (*Server, string, error) {
 		settings: core.LoadSettings(dirs),
 		lastSeen: time.Now(),
 		disk:     newDiskCache(filepath.Join(dirs.Root, "cache", "web")),
+
+		horizonAPI: horizonAPI,
 	}
 
 	go s.fetchVersions()
 	go s.watchIdle()
 	go s.autoCheckUpdates()
+	go s.checkHorizon()
 
 	srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
@@ -440,7 +448,7 @@ func (s *Server) handleData(w http.ResponseWriter, r *http.Request) {
 		"chunky":     map[string]any{"version": chunky.Version, "available": chunkyAvailable()},
 		"wallpapers": core.ListWallpapers(s.dirs),
 		"update":     s.updateInfo(),
-		"horizon":    horizonInfo(s.dirs),
+		"horizon":    s.horizonInfo(),
 	})
 }
 

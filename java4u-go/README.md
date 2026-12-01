@@ -38,7 +38,7 @@ Set `JAVA4U_NO_UPDATE_CHECK=1` to turn off the automatic check.
 Every push also builds executables and a test installer in the `Java4U` workflow
 (Actions tab, **Artifacts**).
 
-On your own machine, install Go 1.25 or newer from https://go.dev/dl, plus a JDK 21 or newer to
+On your own machine, install Go 1.26 or newer from https://go.dev/dl, plus a JDK 21 or newer to
 build Chunky. Then run this from this folder:
 
     go run ./tools/buildchunky                             # builds Chunky, which Java4U embeds
@@ -158,6 +158,12 @@ Each version's editor lists its worlds (newest first, with icon and size) and sc
 a 3D model of your skin that you can drag to turn.
 
 ## Rust edition (Horizon)
+
+> **Horizon's official GitHub repository was removed in November 2026**, so Java4U can no
+> longer install or update it. If Horizon was installed earlier, **Open Horizon** still opens
+> that copy. For everyone else the Rust choice is greyed out and says it's no longer available.
+> Java4U doesn't install unofficial copies, because they can't be checked against Horizon's
+> release key. If the official repository comes back, installing works again on its own.
 
 The **Game** card on Home picks what **Launch** plays: **Java Edition** (run by Java4U) or
 **Rust · Horizon**. [Horizon](https://github.com/horizon-rust/horizon) is an open-source rewrite

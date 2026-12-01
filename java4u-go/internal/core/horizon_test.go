@@ -275,3 +275,39 @@ func TestHorizonAssetName(t *testing.T) {
 		t.Fatalf("linux/arm64: %v", err)
 	}
 }
+
+func TestHorizonGone(t *testing.T) {
+	gone := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+	}))
+	defer gone.Close()
+	ctx := context.Background()
+
+	if _, err := LatestHorizon(ctx, gone.Client(), gone.URL); !errors.Is(err, ErrHorizonGone) {
+		t.Fatalf("404 from GitHub: %v", err)
+	}
+	if !HorizonSupported() {
+		t.Skip("Horizon has no launcher for this platform")
+	}
+
+	// Nothing installed: a clear "no longer available" error.
+	_, err := EnsureHorizon(ctx, gone.Client(), NewDirs(t.TempDir()), gone.URL, nil, func(string) {})
+	if !errors.Is(err, ErrHorizonGone) || !strings.Contains(err.Error(), "no longer available") {
+		t.Fatalf("nothing installed: %v", err)
+	}
+
+	// Installed earlier: it still opens, with a note saying why it isn't updated.
+	f := newFakeHorizon(t, "launcher@1.0.0", horizonArchive(t, nil))
+	dirs := NewDirs(t.TempDir())
+	if _, err := InstallHorizon(ctx, f.srv.Client(), dirs, f.rel, nil); err != nil {
+		t.Fatal(err)
+	}
+	var logged []string
+	info, err := EnsureHorizon(ctx, gone.Client(), dirs, gone.URL, nil, func(s string) { logged = append(logged, s) })
+	if err != nil || info.Version != "1.0.0" {
+		t.Fatalf("installed: %+v %v", info, err)
+	}
+	if len(logged) != 1 || !strings.Contains(logged[0], "official source was removed") {
+		t.Fatalf("log: %q", logged)
+	}
+}

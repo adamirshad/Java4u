@@ -3,6 +3,7 @@ package gui
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -49,14 +50,14 @@ func TestPlayHorizonReportsFailure(t *testing.T) {
 	if !core.HorizonSupported() {
 		t.Skip("Horizon has no launcher for this platform")
 	}
+	old := horizonAPI
+	horizonAPI = "http://127.0.0.1:1/unreachable"
+	defer func() { horizonAPI = old }()
 	s, url, c := start(t)
 	base := "http://" + s.host
 	if _, err := c.Get(url); err != nil {
 		t.Fatal(err)
 	}
-	old := horizonAPI
-	horizonAPI = "http://127.0.0.1:1/unreachable"
-	defer func() { horizonAPI = old }()
 
 	if resp := postJSON(t, c, base+"/api/play", map[string]string{"game": core.GameHorizon}); resp.StatusCode != http.StatusOK {
 		t.Fatalf("play: got %d", resp.StatusCode)
@@ -69,6 +70,53 @@ func TestPlayHorizonReportsFailure(t *testing.T) {
 		if !busy && len(log) > 0 {
 			if last := log[len(log)-1]; !strings.HasPrefix(last, "Error:") {
 				t.Fatalf("last log line %q", last)
+			}
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Fatal("Horizon task never finished")
+}
+
+func TestHorizonGoneGreysOutOption(t *testing.T) {
+	if !core.HorizonSupported() {
+		t.Skip("Horizon has no launcher for this platform")
+	}
+	gone := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "Not Found", http.StatusNotFound)
+	}))
+	defer gone.Close()
+	old := horizonAPI
+	horizonAPI = gone.URL
+	defer func() { horizonAPI = old }()
+
+	s, url, c := start(t)
+	base := "http://" + s.host
+	if _, err := c.Get(url); err != nil {
+		t.Fatal(err)
+	}
+
+	// The start-up check notices the repository is gone.
+	s.checkHorizon()
+	if s.horizonInfo()["gone"] != true {
+		t.Fatalf("after check: %+v", s.horizonInfo())
+	}
+
+	// Pressing Open Horizon with nothing installed explains why it can't install.
+	s.setHorizonGone(false)
+	if resp := postJSON(t, c, base+"/api/play", map[string]string{"game": core.GameHorizon}); resp.StatusCode != http.StatusOK {
+		t.Fatalf("play: got %d", resp.StatusCode)
+	}
+	for range 200 {
+		s.mu.Lock()
+		busy, log := s.busy, append([]string{}, s.log...)
+		s.mu.Unlock()
+		if !busy && len(log) > 0 {
+			if last := log[len(log)-1]; !strings.Contains(last, "no longer available") {
+				t.Fatalf("last log line %q", last)
+			}
+			if s.horizonInfo()["gone"] != true {
+				t.Fatal("play didn't mark Horizon as gone")
 			}
 			return
 		}
