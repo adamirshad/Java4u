@@ -18,12 +18,12 @@ jobs:
       run:
         working-directory: java4u-go
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: java4u-go/go.mod
           cache-dependency-path: java4u-go/go.sum
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -39,12 +39,12 @@ jobs:
       run:
         working-directory: java4u-go
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: java4u-go/go.mod
           cache-dependency-path: java4u-go/go.sum
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -76,7 +76,7 @@ jobs:
             CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "$guiflags" -o "$out/java4u-gui$ext" ./cmd/java4u-gui
             cp README.md "$out/"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: java4u-binaries
           path: |
@@ -92,8 +92,8 @@ jobs:
       run:
         working-directory: java4u-go
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: java4u-binaries
           path: java4u-go
@@ -104,7 +104,7 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc "/DAppVersion=0.0.0-ci" "/DArch=amd64" "packaging\windows\java4u.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: java4u-installer
           path: java4u-go/dist/java4u-setup-*.exe
@@ -117,14 +117,14 @@ jobs:
       run:
         working-directory: java4u-go
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: java4u-binaries
           path: java4u-go
       - name: Build the macOS app and disk image
         run: sh packaging/macos/build-dmg.sh 0.0.0-ci
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: java4u-dmg
           path: java4u-go/dist/java4u-macos.dmg
