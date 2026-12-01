@@ -43,6 +43,13 @@ var horizonKeys = []string{"MU4oiIQcCxkZvbwSjjXs7SySCuM6ywRQ3nGaJYZG0gw="}
 // ErrHorizonUnsupported means Horizon has no launcher build for this computer.
 var ErrHorizonUnsupported = errors.New("Horizon has no launcher for this computer")
 
+// ErrHorizonGone means Horizon's official GitHub repository no longer exists (it was
+// removed in November 2026), so there is nothing official to install or update from.
+// Copies elsewhere can't be checked against Horizon's release key, so Java4U doesn't use
+// them. A launcher installed earlier still opens. If the repository comes back, installing
+// works again on its own.
+var ErrHorizonGone = errors.New("Horizon is no longer available from its official source (its GitHub repository was removed), so it can't be installed")
+
 // Size limits for what is downloaded and unpacked.
 const (
 	horizonMaxArchive  = 512 << 20
@@ -103,6 +110,9 @@ func LatestHorizon(ctx context.Context, c *http.Client, api string) (*Release, e
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, ErrHorizonGone
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("GitHub: %s", resp.Status)
 	}
@@ -283,9 +293,15 @@ func EnsureHorizon(ctx context.Context, c *http.Client, dirs Dirs, api string, p
 	cur := InstalledHorizon(dirs)
 	rel, err := LatestHorizon(ctx, c, api)
 	if err != nil {
-		if cur != nil {
+		switch {
+		case cur != nil && errors.Is(err, ErrHorizonGone):
+			log(fmt.Sprintf("Horizon's official source was removed, so it can't be updated; opening your installed Horizon %s.", cur.Version))
+			return cur, nil
+		case cur != nil:
 			log(fmt.Sprintf("Couldn't check for a newer Horizon (%v); using %s.", err, cur.Version))
 			return cur, nil
+		case errors.Is(err, ErrHorizonGone):
+			return nil, err
 		}
 		return nil, fmt.Errorf("finding Horizon's launcher: %w", err)
 	}

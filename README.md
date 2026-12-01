@@ -18,6 +18,8 @@ This project is not affiliated with Mojang or Microsoft.
 - **Rust edition:** choose Java Edition or Rust · Horizon on the Home page.
   [Horizon](https://github.com/horizon-rust/horizon) is a Rust rewrite of Java Edition by other
   developers. Java4U installs its launcher, checks the launcher's signature, and opens it.
+  Horizon's official repository was removed in November 2026, so only copies installed
+  before then still open; new installs aren't possible.
 - **Desktop app and CLI:** a green, Minecraft-styled app (`java4u-gui`) and a command-line tool
   (`java4u`).
 

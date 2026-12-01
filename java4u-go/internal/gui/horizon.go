@@ -1,23 +1,47 @@
 package gui
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/adamirshad/Java4u/java4u-go/internal/core"
 )
 
-// horizonAPI is where Horizon's releases are listed. Tests change it.
+// horizonAPI is where Horizon's releases are listed. Tests change it before starting a
+// server; each server keeps its own copy.
 var horizonAPI = core.HorizonReleasesURL
 
-// horizonInfo tells the app whether Horizon can run here and which version is installed.
-func horizonInfo(dirs core.Dirs) map[string]any {
+// checkHorizon asks once at start-up whether Horizon's official source still exists, so
+// the app can grey out the Rust option for players who don't have Horizon installed. A
+// network failure leaves the option as it is.
+func (s *Server) checkHorizon() {
+	if !core.HorizonSupported() {
+		return
+	}
+	_, err := core.LatestHorizon(s.ctx, s.client, s.horizonAPI)
+	s.setHorizonGone(errors.Is(err, core.ErrHorizonGone))
+}
+
+func (s *Server) setHorizonGone(gone bool) {
+	s.mu.Lock()
+	s.horizonGone = gone
+	s.mu.Unlock()
+}
+
+// horizonInfo tells the app whether Horizon can run here, which version is installed, and
+// whether its official source has gone (then only an installed copy can be used).
+func (s *Server) horizonInfo() map[string]any {
 	installed := ""
-	if info := core.InstalledHorizon(dirs); info != nil {
+	if info := core.InstalledHorizon(s.dirs); info != nil {
 		installed = info.Version
 	}
+	s.mu.Lock()
+	gone := s.horizonGone
+	s.mu.Unlock()
 	return map[string]any{
 		"supported": core.HorizonSupported(),
 		"installed": installed,
+		"gone":      gone,
 		"page":      core.HorizonPage,
 	}
 }
@@ -44,7 +68,10 @@ func (s *Server) startHorizon(w http.ResponseWriter) {
 	s.mu.Unlock()
 
 	go func() {
-		info, err := core.EnsureHorizon(s.ctx, s.client, s.dirs, horizonAPI, s.setProgress, s.logLine)
+		info, err := core.EnsureHorizon(s.ctx, s.client, s.dirs, s.horizonAPI, s.setProgress, s.logLine)
+		if errors.Is(err, core.ErrHorizonGone) {
+			s.setHorizonGone(true)
+		}
 		if err == nil {
 			err = core.OpenHorizon(s.dirs)
 		}
